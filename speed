@@ -1,0 +1,251 @@
+--[[ 
+  Hacker-Style Speed & Infinite Jump LocalScript
+  Место: StarterPlayer → StarterPlayerScripts
+]]
+
+local Players          = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local RunService       = game:GetService("RunService")
+
+local player       = Players.LocalPlayer
+local running      = true
+local connections  = {}
+
+-- получаем оригинальную скорость перед изменением
+local function getInitialSpeed()
+    local char = player.Character or player.CharacterAdded:Wait()
+    local hum  = char:WaitForChild("Humanoid")
+    return hum.WalkSpeed
+end
+local initialSpeed = getInitialSpeed()
+
+-- параметры
+local currentSpeed = initialSpeed
+local minSpeed     = 0
+local maxSpeed     = 500
+local infiniteJump = true
+
+-- утилита для подключения событий с учётом флага running
+local function bind(event, fn)
+    local conn = event:Connect(function(...)
+        if running then
+            fn(...)
+        end
+    end)
+    table.insert(connections, conn)
+    return conn
+end
+
+-- функция установки скорости
+local function applySpeed(speed)
+    local char = player.Character
+    if not char then return end
+    local hum = char:FindFirstChildWhichIsA("Humanoid")
+    if hum and hum.Health > 0 then
+        hum.WalkSpeed = speed
+    end
+end
+
+-- при респауне заново применяем текущую скорость
+bind(player.CharacterAdded, function()
+    applySpeed(currentSpeed)
+end)
+
+-- бесконечный прыжок
+bind(UserInputService.JumpRequest, function()
+    if not infiniteJump then return end
+    local char = player.Character
+    local hum  = char and char:FindFirstChildWhichIsA("Humanoid")
+    if hum and hum.Health > 0 then
+        hum:ChangeState(Enum.HumanoidStateType.Jumping)
+    end
+end)
+
+-- создаём GUI
+local gui = Instance.new("ScreenGui")
+gui.Name         = "HackerSpeedGui"
+gui.ResetOnSpawn = false
+gui.Parent       = player:WaitForChild("PlayerGui")
+
+local frame = Instance.new("Frame")
+frame.Name             = "MainFrame"
+frame.Size             = UDim2.new(0, 240, 0, 80)
+frame.Position         = UDim2.new(0, 20, 0, 20)
+frame.BackgroundColor3 = Color3.fromRGB(0, 5, 0)
+frame.BorderSizePixel  = 0
+frame.Parent           = gui
+
+local outline = Instance.new("UIStroke", frame)
+outline.Thickness    = 2
+outline.Color        = Color3.fromRGB(0, 255, 0)
+outline.Transparency = 0.4
+
+-- header (для перетаскивания и кнопок)
+local header = Instance.new("Frame", frame)
+header.Name             = "Header"
+header.Size             = UDim2.new(1, 0, 0, 24)
+header.Position         = UDim2.new(0, 0, 0, 0)
+header.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
+header.BorderSizePixel  = 0
+header.Active           = true  -- важно для InputBegan
+
+local titleLabel = Instance.new("TextLabel", header)
+titleLabel.Text                  = "▢ SPEED HACK"
+titleLabel.Size                  = UDim2.new(1, -60, 1, 0)
+titleLabel.Position              = UDim2.new(0, 8, 0, 0)
+titleLabel.BackgroundTransparency = 1
+titleLabel.TextColor3            = Color3.fromRGB(0, 255, 0)
+titleLabel.Font                  = Enum.Font.Code
+titleLabel.TextSize              = 18
+titleLabel.TextXAlignment        = Enum.TextXAlignment.Left
+
+-- кнопка Close
+local closeBtn = Instance.new("TextButton", header)
+closeBtn.Name               = "CloseBtn"
+closeBtn.Text               = "✕"
+closeBtn.Size               = UDim2.new(0, 24, 0, 24)
+closeBtn.Position           = UDim2.new(1, -28, 0, 0)
+closeBtn.BackgroundColor3   = Color3.fromRGB(50, 0, 0)
+closeBtn.BorderSizePixel    = 0
+closeBtn.TextColor3         = Color3.fromRGB(255, 255, 255)
+closeBtn.Font               = Enum.Font.Code
+closeBtn.TextSize           = 18
+
+-- кнопка Minimize
+local minimizeBtn = Instance.new("TextButton", header)
+minimizeBtn.Name             = "MinimizeBtn"
+minimizeBtn.Text             = "━"
+minimizeBtn.Size             = UDim2.new(0, 24, 0, 24)
+minimizeBtn.Position         = UDim2.new(1, -56, 0, 0)
+minimizeBtn.BackgroundTransparency = 1
+minimizeBtn.TextColor3       = Color3.fromRGB(255, 255, 0)
+minimizeBtn.Font             = Enum.Font.Code
+minimizeBtn.TextSize         = 18
+
+-- кнопка восстановления GUI
+local showBtn = Instance.new("TextButton", gui)
+showBtn.Name             = "ShowButton"
+showBtn.Size             = UDim2.new(0, 100, 0, 30)
+showBtn.Position         = UDim2.new(0, 20, 0, 20)
+showBtn.Text             = "▷ SHOW PANEL"
+showBtn.Font             = Enum.Font.Code
+showBtn.TextSize         = 18
+showBtn.TextColor3       = Color3.fromRGB(0, 255, 0)
+showBtn.BackgroundColor3 = Color3.fromRGB(0, 5, 0)
+showBtn.BorderSizePixel  = 0
+showBtn.Visible          = false
+
+-- метка и поле ввода скорости
+local speedLabel = Instance.new("TextLabel", frame)
+speedLabel.Text                  = "SPEED:"
+speedLabel.Size                  = UDim2.new(0, 80, 0, 24)
+speedLabel.Position              = UDim2.new(0, 8, 0, 28)
+speedLabel.BackgroundTransparency = 1
+speedLabel.TextColor3            = Color3.fromRGB(0, 255, 0)
+speedLabel.Font                  = Enum.Font.Code
+speedLabel.TextSize              = 18
+
+local speedBox = Instance.new("TextBox", frame)
+speedBox.Name              = "SpeedBox"
+speedBox.Size              = UDim2.new(0, 120, 0, 24)
+speedBox.Position          = UDim2.new(0, 88, 0, 28)
+speedBox.BackgroundColor3  = Color3.fromRGB(0, 15, 0)
+speedBox.BorderSizePixel   = 0
+speedBox.TextColor3        = Color3.fromRGB(0, 255, 0)
+speedBox.Font              = Enum.Font.Code
+speedBox.TextSize          = 18
+speedBox.ClearTextOnFocus  = false
+speedBox.MultiLine         = false
+speedBox.Text              = tostring(currentSpeed)
+
+bind(speedBox.FocusLost, function(enterPressed)
+    if not enterPressed then return end
+    local n = tonumber(speedBox.Text)
+    if n then
+        n = math.clamp(n, minSpeed, maxSpeed)
+        currentSpeed = n
+        applySpeed(n)
+    end
+    speedBox.Text = tostring(currentSpeed)
+end)
+
+-- hide/show
+bind(minimizeBtn.MouseButton1Click, function()
+    frame.Visible   = false
+    showBtn.Visible = true
+end)
+bind(showBtn.MouseButton1Click, function()
+    frame.Visible   = true
+    showBtn.Visible = false
+end)
+
+-- полное закрытие: возвращаем изначальную скорость и уничтожаем всё
+bind(closeBtn.MouseButton1Click, function()
+    running = false
+
+    -- сбросить скорость на ту, что была до запуска
+    local char = player.Character
+    local hum  = char and char:FindFirstChildWhichIsA("Humanoid")
+    if hum then
+        hum.WalkSpeed = initialSpeed
+    end
+
+    -- отключаем все подключения
+    for _, c in ipairs(connections) do
+        c:Disconnect()
+    end
+
+    gui:Destroy()
+    script:Destroy()
+end)
+
+-- логика перетаскивания (работает по клику на header или на frame)
+local dragging, dragInput, dragStart, startPos
+local function updateDrag(input)
+    local delta = input.Position - dragStart
+    frame.Position = UDim2.new(
+        startPos.X.Scale,
+        startPos.X.Offset + delta.X,
+        startPos.Y.Scale,
+        startPos.Y.Offset + delta.Y
+    )
+end
+
+local function onInputBegan(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+    or input.UserInputType == Enum.UserInputType.Touch then
+        dragging  = true
+        dragStart = input.Position
+        startPos  = frame.Position
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then
+                dragging = false
+            end
+        end)
+    end
+end
+
+local function onInputChanged(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement
+    or input.UserInputType == Enum.UserInputType.Touch then
+        dragInput = input
+    end
+end
+
+-- привязываем события перетаскивания к header и frame (чтобы клики по заголовку тоже работали)
+header.InputBegan       :Connect(onInputBegan)
+header.InputChanged     :Connect(onInputChanged)
+frame.InputBegan        :Connect(onInputBegan)
+frame.InputChanged      :Connect(onInputChanged)
+UserInputService.InputChanged:Connect(function(input)
+    if dragging and input == dragInput then
+        updateDrag(input)
+    end
+end)
+
+-- flicker outline
+task.spawn(function()
+    while running and RunService.Heartbeat:Wait() do
+        outline.Transparency = 0.3 + math.noise(tick()*5)*0.2
+    end
+end)
